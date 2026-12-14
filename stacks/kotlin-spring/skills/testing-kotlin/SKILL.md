@@ -8,4 +8,4 @@ description: Test framework + patterns for Kotlin + Spring Boot — JUnit 5, Kot
 - JUnit 5 + Kotest assertions; **MockK** for mocks (not Mockito).
 - Slices: `@WebMvcTest` (controller), `@DataJpaTest` (repo). Full `@SpringBootTest` only for integration/E2E.
 - **Testcontainers** for the real DB in integration tests — no H2 substitute for DB-specific behavior.
-- One acceptance test per AC, fail-first. Verify-by-stash. Canonical: `./gradlew test`.
+- One acceptance test per AC, written by the implementer. Verify-by-break (each fails with the change broken). Canonical: `./gradlew test`.

@@ -5,8 +5,8 @@ description: Stack-agnostic testing bar. Use when writing, reviewing, or plannin
 
 # Testing principles
 
-- **Fail-first.** One acceptance test per AC, RED before implementation. An untestable AC → escalate; never invent a passing test.
-- **Verify-by-stash.** An AC test that passes WITHOUT the production change is invalid → BLOCKING.
+- **Tests prove the AC.** The implementer writes them (no separate qa-pre). An untestable AC → escalate; never invent a passing test.
+- **Verify-by-break.** Break the production change once and see each AC test fail; a test that passes WITHOUT the change is invalid → BLOCKING.
 - **Behavior, not implementation.** Arrange-Act-Assert. Deterministic — no sleeps, real clock, or live network.
-- **Layering.** Unit (impl owns) → integration/E2E (QA, cross-unit seams). Green CI is a merge precondition.
+- **Layering.** Unit + AC tests (impl owns) → cross-unit integration/E2E (qa-post). Green CI is a merge precondition.
 - Stack frameworks/patterns (`stacks/*`) override the specifics.

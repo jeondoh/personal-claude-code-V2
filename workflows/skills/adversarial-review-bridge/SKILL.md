@@ -16,7 +16,7 @@ await agent(REVIEW_PROMPT, { model: 'opus', effort: 'max', schema: FINDINGS_SCHE
 
 ## Review (per PR, per round)
 1. Spawn the reviewer subagent and **await the result in-lane** (the lane is already a background workflow, so the king isn't blocked). In-lane timeout guard (default 30 min) → escalation, not a parked worktree.
-   - `agent({ model: 'opus', effort: 'max', schema })` run from the PR's worktree; the validated findings object comes back directly.
+   - `agent({ model: 'opus', effort: 'max', schema })` run from the PR's worktree; the validated findings object comes back directly. Round 2+ (delta-only re-review, incl. king-approved round 3): reviewer + judge at `effort: review.rereview_effort` (default `high`).
    - Prompt template (`<base>` = PR base, e.g. `develop`):
      ```
      You are an independent adversarial code reviewer running as an Opus subagent at
@@ -35,7 +35,7 @@ await agent(REVIEW_PROMPT, { model: 'opus', effort: 'max', schema: FINDINGS_SCHE
      + defect + concrete failure scenario) · confidence <high|medium|low>.
      ```
 2. The `review` skill JUDGES only: classify findings BLOCKING/SHOULD/NIT/OUT-OF-SCOPE → verdict APPROVE/COMMENT/BLOCKING. Uphold/downgrade/escalate the reviewer's calls.
-3. Write `RR-T-NNNN-R` (round R, immutable). Round 1 BLOCKING → fix → re-review. **At the 2nd consecutive BLOCKING, defer to Technoking** (never auto-loop to round 3): trivial-fix → round 3 (still BLOCKING → escalate) · `pattern_stuck` → rescue · default → restart from design (large → Design Stop only). See `orchestration-guide`.
+3. Write `RR-T-NNNN-R` (round R, immutable). Round 1 BLOCKING → fix → re-review. **At the 2nd consecutive BLOCKING, defer to Technoking** (never auto-loop to round 3): trivial-fix → round 3 (still BLOCKING → escalate) · `pattern_stuck` → rescue · default → restart from design (spec Stop repeats). See `orchestration-guide`.
 
 ## Reviewer subagent fails
 A transient agent/API error is not a global halt (G0). Retry once; on repeated failure only the affected lane pauses and notifies the king — the main conversation and other lanes continue. **Never merge without a completed review.**
@@ -46,4 +46,4 @@ Triggers: `error_2x` (the lane's own test runner sees the same failure twice) or
 - Run the `rescue` skill **≤1 per ticket per signature**, never rescue-of-a-rescue. Failure → escalate to user.
 
 ## Pipeline
-review → (BLOCKING) fix → re-review … **2nd consecutive BLOCKING → king's call**: round 3 (→ escalate) / `rescue` (error_2x · pattern_stuck → validation via RV ticket + rescue branch → re-review) / restart from design (large → Design Stop only). PASS → continue; FAIL → user.
+review → (BLOCKING) fix → re-review … **2nd consecutive BLOCKING → king's call**: round 3 (→ escalate) / `rescue` (error_2x · pattern_stuck → validation via RV ticket + rescue branch → re-review) / restart from design (spec Stop repeats). PASS → continue; FAIL → user.

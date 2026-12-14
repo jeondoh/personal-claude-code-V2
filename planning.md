@@ -67,9 +67,9 @@ v1(`personal-claude`)은 "7명 회사" 모델로 잘 동작했지만 다음 한�
 
 ### default로 채택한 세부 결정 (재확인 불요, 필요 시 조정)
 
-- **QA 2단계 직렬화 → 유닛별 파이프라인**: 비충돌 유닛마다 `fail-first AC 테스트 → 구현 → 리뷰`를 독립 병렬 레인으로. 유닛 간 통합/E2E만 마지막 수렴 배리어. (What-If Witch의 2-phase 계약 유지하면서 벽시계 단축)
+- **QA 2단계 직렬화 → 유닛별 파이프라인**: 비충돌 유닛마다 `구현 + 테스트 → 리뷰`를 독립 병렬 레인으로(2026-12-14 qa-pre 삭제 — 구현자가 AC 테스트까지). 유닛 간 통합/E2E(qa-post)만 마지막 수렴 배리어.
 - **카운터 원자성 → `flock(1)`**: v1 `mkdir` 락은 SIGKILL 시 stale 디렉터리 잔존. `flock`은 프로세스 사망 시 자동 해제 → pane 무제한 안전. SQLite/git-backed는 멀티-호스트 필요 시점까지 보류.
-- **design 레인 → 2 스킬 1 파이프라인**: `prd`(Spec Shaman) + `design`(Galaxy Brain)을 별도 스킬로 두되 하나의 design 파이프라인으로 노출. large의 PRD-승인/Design-승인 이중 Stop 경계 보존.
+- **spec = 1 에이전트 1 패스**(2026-12-14): `prd`(Spec Shaman) + `design`(Galaxy Brain) 스킬을 **한 에이전트가 한 번에** 호출해 PRD · Design · ADR · 유닛 표(`files_in_scope`/`depends_on`)를 함께 쓴다(문서 파일은 따로). 승인 = 이 묶음 전체 **1회**.
 - **워크트리 기준 통일**: `feat/T-NNNN-<slug>` (main 기준, develop 없음). v1의 `develop` 기준 잔재 제거.
 - **`in-review`를 실제 디렉터리로 승격**: 보드 컬럼이 디렉터리에 1:1 매핑되도록.
 - **추론 effort**: **전 패널·서브에이전트 = xhigh 통일**. 메인 Technoking도 xhigh — 비차단성은 effort가 아니라 *구조*(모든 실작업을 백그라운드로 던짐)로 보장되므로 패널 effort를 낮출 이유가 없음. 서브에이전트는 패널 effort(xhigh)를 상속(per-subagent effort 인자는 Agent/Workflow 툴에 없음). `config.yml.effort`(technoking·subagent 모두 xhigh).
@@ -87,7 +87,7 @@ v1(`personal-claude`)은 "7명 회사" 모델로 잘 동작했지만 다음 한�
 user ⇄ Technoking(메인 루프, opus, 절대 비차단)
         │  /feat 수신 → 복잡도 판정(small/medium/large, auto-large 트리거)
         │
-        ├─▶ [BG] design 파이프라인 워크플로우  (prd-skill → design-skill, B-패턴 Stop)
+        ├─▶ [BG] spec 에이전트 1개  (prd + design 스킬 한 패스 → PRD·Design·ADR·유닛 표, Stop 1회)
         │        └ 완료 알림 → 킹이 사용자에게 승인 요청(필요 시)
         │
         ├─  ticket-publish(flock + registry.json 카운터) → T-NNNN → tickets/queue/
@@ -95,7 +95,7 @@ user ⇄ Technoking(메인 루프, opus, 절대 비차단)
         ├─  동시성 플래너: 분해된 티켓들의 files_in_scope[] 교집합 계산 → 최대 비충돌 집합
         │
         ├─▶ [BG] fan-out: 비충돌 유닛마다 1개 워크트리(.worktrees/T-NNNN, feat/T-NNNN-<slug>)에서
-        │        per-unit 파이프라인 { QA-pre(fail-first 테스트) → 구현(BE/FE skill) → 리뷰어 서브에이전트 리뷰(동기 await) }
+        │        per-unit 파이프라인 { 구현 + 테스트(BE/FE skill) → 리뷰어 서브에이전트 리뷰(동기 await) }
         │        (겹치는 유닛은 depends_on[] 으로 순차)
         │        └ 각 스킬은 구조화된 결과(아티팩트/verdict/error)를 RETURN — inbox·sentinel·폴링 없음
         │
@@ -169,7 +169,7 @@ events.jsonl          ← 대시보드용 append-only 이벤트 (신규)
 | Galaxy Brain | **스킬** `design` | design | Design Doc·ADR·인터페이스 계약 |
 | Persistence Paladin | **스킬** `backend` | BE | 서버 코드+테스트·PR |
 | Pixel Wizard | **스킬** `frontend` | FE | UI 코드+테스트·PR |
-| What-If Witch | **스킬** `qa` (2-phase) | QA | fail-first AC 테스트 + 통합/E2E |
+| What-If Witch | **스킬** `qa` (qa-post) | QA | 통합/E2E (AC 테스트 = 구현자) |
 | The Roastmaster | **스킬** `review` | review | 리뷰어 서브에이전트(opus/max) dispatch + verdict 판정 → RR |
 
 - 테크노킹만 에이전트. 나머지 6은 워크플로우가 호출하는 스킬.
@@ -186,29 +186,29 @@ events.jsonl          ← 대시보드용 append-only 이벤트 (신규)
 
 ```
 1  classify              (킹, 메인 루프 — 디스패치 없음, Stop 없음)
-2  spec 파이프라인        [BG] prd→design 1 워크플로우
-                          ── Stop: large=PRD승인 then Design승인(이중, SSOT) / medium=PRD+Design 통합 1회 / small=skip
+2  spec                  [BG] 1 에이전트가 PRD → Design · ADR → 유닛 표를 한 패스로
+                          ── Stop: medium · large = spec 전체 1회(PRD+Design+ADR+유닛 표) / small=skip
 3  분해 + 동시성 플래닝   (킹 — files_in_scope[] 교집합 → 최대 비충돌 집합, depends_on[] 순차, T-NNNN flock)
-                          ── Stop: large=batch 승인 / 그 외 없음
-4  build fan-out         [BG, 병렬] 유닛마다 1 워크트리: qa-pre(fail-first, red 선커밋) → 구현(BE/FE) → 리뷰어 서브에이전트 리뷰(레인 내 동기 await)
+                          ── Stop 없음(유닛 표는 spec 승인에 포함)
+4  build fan-out         [BG, 병렬] 유닛마다 1 워크트리: 구현 + 테스트(BE/FE, qa-pre 없음) → 리뷰어 서브에이전트 리뷰(레인 내 동기 await, 2라운드부터 delta-only · `rereview_effort`)
                           + in-lane rescue(error_2x/pattern_stuck, ≤1/티켓·시그니처) · Stop 없음
 5  converge              [BG] 유닛 간 통합/E2E 배리어 (large 기본 / medium=AC 요구 시 / small·task skip; auto-large는 강제 ON)
                           · 모든 레인 APPROVE 후 발동 · green CI + 전 AC 체크 = 머지 선행조건 · Stop 없음
 6  merge + report        (킹 단독 --squash, pre-merge 체크리스트 → done/, 워크트리 제거, events.jsonl, 한국어 리포트)
 ```
 
-**왜 6인가 (11→6 매핑):** 2+3+4+5(PRD·승인·Design·승인) → 페이즈 2 한 파이프라인(승인은 *별도 행*이 아니라 페이즈 내부 체크포인트). 7+8+9(fail-first·구현·리뷰) → 페이즈 4 per-unit 레인 하나로(원래 글로벌 배리어 3개였던 게 벽시계 낭비의 핵심 — 유닛 A가 리뷰어 서브에이전트 리뷰 중일 때 유닛 B는 red 테스트 작성 중일 수 있다). rescue → 페이즈 4 안의 조건 분기(데몬·inbox 없음, 레인이 실패를 직접 봄). 1·6·10·11은 그대로(분류 두뇌·동시성 두뇌·수렴 배리어·머지 게이트는 load-bearing).
+**왜 6인가 (11→6 매핑):** 2+3+4+5(PRD·승인·Design·승인) → 페이즈 2 한 파이프라인(승인은 *별도 행*이 아니라 페이즈 내부 체크포인트). 7+8+9(테스트·구현·리뷰) → 페이즈 4 per-unit 레인 하나로(원래 글로벌 배리어 3개였던 게 벽시계 낭비의 핵심 — 유닛 A가 리뷰어 서브에이전트 리뷰 중일 때 유닛 B는 구현 중일 수 있다). 2026-12-14: 별도 qa-pre 단계 삭제(구현자가 테스트까지) · PRD/Design/배치 승인 → spec 승인 1회. rescue → 페이즈 4 안의 조건 분기(데몬·inbox 없음, 레인이 실패를 직접 봄). 1·6·10·11은 그대로(분류 두뇌·동시성 두뇌·수렴 배리어·머지 게이트는 load-bearing).
 
 **복잡도별 변형:**
-- **small** → `/task`: 1 → (4 단일 인라인 레인) → 6. **0 Stop.** 2·3·5 skip. 단, fail-first·리뷰어 서브에이전트 리뷰·rescue·머지 게이트는 레인 안에서 전부 발동(리뷰 스킵 아님).
-- **medium** → 1 → 2(**1 Stop**: PRD+Design 통합) → 3(batch Stop 없음) → 4(≥2 비충돌 유닛이면 Workflow, 아니면 인라인) → 5(AC가 통합 요구 시만) → 6.
-- **large** → 1 → 2(**2 Stop**: PRD승인 → Design승인, SSOT 이중 경계) → 3(**batch 승인 Stop**) → 4(무거운 dynamic Workflow, 비충돌 유닛마다 워크트리·opus 서브에이전트, 무제한) → 5(기본 ON) → 6. **총 3 Stop.**
+- **small** → `/task`: 1 → (4 단일 인라인 레인) → 6. **0 Stop.** 2·3·5 skip. 단, 테스트·리뷰어 서브에이전트 리뷰·rescue·머지 게이트는 레인 안에서 전부 발동(리뷰 스킵 아님).
+- **medium** → 1 → 2(**1 Stop**: spec 전체) → 3(Stop 없음) → 4(≥2 비충돌 유닛이면 Workflow, 아니면 인라인) → 5(AC가 통합 요구 시만) → 6.
+- **large** → 1 → 2(**1 Stop**: spec 전체) → 3(Stop 없음) → 4(무거운 dynamic Workflow, 비충돌 유닛마다 워크트리·opus 서브에이전트, 무제한) → 5(기본 ON) → 6. **총 1 Stop.**
 
-**Stop 정책 (B-패턴, 정확히 보존):** small=0 / medium=1 / large=3. **머지 직전 Stop 없음.** 마지막 승인(large=3절 batch / medium=2절 통합) 후 페이즈 4–6 **자율**(사용자 인터럽트 = 암묵 동의). large의 PRD·Design 이중 Stop은 한 페이즈 안의 **두 개의 순차 체크포인트**로 명시 — 절대 하나로 합치지 않는다(§3 불변식). 강제 에스컬레이션(정책 무관, 항상 알림/Stop): requirements_change·architectural_change·untestable_ac, mid-flight auto-large(누락 Stop 삽입), 리뷰 3R 연속 BLOCKING, rescue 검증 실패, 리뷰어 서브에이전트 반복 실패(1회 재시도 후에도 실패 시 해당 레인만 보류·킹 통지, 메인 대화 계속, 리뷰 없이 머지 금지).
+**Stop 정책 (2026-12-14 속도 단축):** small=0 / medium=1 / large=1 — spec 승인 한 번(PRD·Design·ADR·유닛 표 묶음). **머지 직전 Stop 없음.** spec 승인 후 페이즈 3–6 **자율**(사용자 인터럽트 = 암묵 동의). 강제 에스컬레이션(정책 무관, 항상 알림/Stop): requirements_change·architectural_change·untestable_ac, mid-flight auto-large(누락 Stop 삽입), 리뷰 3R 연속 BLOCKING, rescue 검증 실패, 리뷰어 서브에이전트 반복 실패(1회 재시도 후에도 실패 시 해당 레인만 보류·킹 통지, 메인 대화 계속, 리뷰 없이 머지 금지).
 
 **디스패치 규칙 (G5):** dynamic workflow는 **≥2 비충돌 유닛일 때만**. 단일 유닛·`/task` = 인라인 BG 서브에이전트(의식 없음). 비차단(G0): 모든 [BG]는 run_in_background, 킹은 디스패치 직후 즉시 사용자 복귀. 시스템에서 진짜 동기 await는 리뷰어 서브에이전트 리뷰 하나뿐 — 그건 **레인 내부**에서 일어나고 킹은 그 레인을 BG로 띄워 안 막힌다.
 
-**품질 게이트 (복잡도·페이즈 무관 불변):** PR마다 리뷰어 서브에이전트 리뷰(독립 Opus/max 리뷰어 — small·medium=일반 단일패스, large=적대적), 전 AC 체크 통과, green CI, **테크노킹 단독 squash 머지** + pre-merge 체크리스트.
+**품질 게이트 (복잡도·페이즈 무관 불변):** PR마다 리뷰어 서브에이전트 리뷰(독립 Opus 리뷰어 — 1라운드 max · 2라운드부터 delta-only high, small·medium=일반 단일패스, large=적대적), 전 AC 체크 통과, green CI, **테크노킹 단독 squash 머지** + pre-merge 체크리스트.
 
 ### 복잡도 판정 (라우팅 두뇌)
 
@@ -221,11 +221,11 @@ events.jsonl          ← 대시보드용 append-only 이벤트 (신규)
 
 ## 8. 코드 리뷰 & rescue (독립 리뷰어 서브에이전트, 하네스 제거)
 
-- **리뷰어 = 독립 리뷰어 서브에이전트**(Claude Opus, `effort: 'max'` — 구현자와 분리된 fresh 컨텍스트·적대 프롬프트, 구현자(xhigh)보다 높은 max effort 로 더 깊게). 가중치별 **2모드**: small·medium → 일반 단일패스 리뷰(`general-review-bridge`); large → 적대적(설계·접근 도전) 리뷰(`adversarial-review-bridge`). auto-large 트리거(auth·DB 마이그레이션·신규 도메인·외부)는 복잡도를 large로 강제하므로 자동으로 적대적. Roastmaster 스킬은 어느 모드든 diff를 직접 보지 않고 리뷰어 결과를 **판정**(uphold/downgrade/escalate)·분류(BLOCKING/SHOULD/NIT/OUT-OF-SCOPE) → verdict(APPROVE/COMMENT/BLOCKING), RR에 사용 모드 기록.
+- **리뷰어 = 독립 리뷰어 서브에이전트**(Claude Opus, `effort: 'max'` — 구현자와 분리된 fresh 컨텍스트·적대 프롬프트, 구현자(xhigh)보다 높은 max effort 로 더 깊게). 가중치별 **2모드**: small·medium → 일반 단일패스 리뷰(`general-review-bridge`); large → 적대적(설계·접근 도전) 리뷰(`adversarial-review-bridge`). auto-large 트리거(auth·DB 마이그레이션·신규 도메인·외부)는 복잡도를 large로 강제하므로 자동으로 적대적. Roastmaster 스킬은 어느 모드든 diff를 직접 보지 않고 리뷰어 결과를 **판정**(uphold/downgrade/escalate)·분류(BLOCKING/SHOULD/NIT/OUT-OF-SCOPE) → verdict(APPROVE/COMMENT/BLOCKING), RR에 사용 모드 기록. **재리뷰 effort**(2026-12-14): 2라운드부터(delta-only · 킹 승인 round 3 포함) 리뷰어·judge = `review.rereview_effort`(기본 high) — 고친 부분만 보므로 1라운드보다 한 단계 낮춰 벽시계 단축.
 - **하네스 제거**: 비차단 dispatch + 결과 폴링 + RR placeholder + `.runtime` sentinel + 30분 타임아웃 데몬 삭제. 대신 **백그라운드 리뷰 워크플로우 내부에서 리뷰어 서브에이전트 결과를 동기 await**. per-agent max effort 는 **Workflow `agent({model:'opus', effort:'max'})` 에서만** 반영됨(Agent 툴엔 effort 파라미터 없음 → 세션 effort 상속) → 리뷰는 항상 워크플로우 레인 안에서 스폰. 킹은 그 워크플로우를 BG로 띄워 안 막힘.
 - **리뷰어 실패 처리**: 전체 halt 금지(G0). 일시적 agent/API 오류는 1회 재시도 → 반복 실패 시 해당 리뷰 레인만 보류 → 에스컬레이션을 킹에 notification. 메인 대화는 계속 가능. 외부 CLI 준비 게이트는 없음.
 - **rescue**: 6-step 상태머신 → 1개 `rescue` 스킬로 축소. 불변식 유지(티켓·시그니처당 ≤1, 초과 시 사용자, rescue의 rescue 금지). `error_signature` 수동 SHA-1 + `kind:error_2x` inbox 프로토콜 삭제 — 워크플로우가 실패를 직접 본다.
-- **BLOCKING 라운드 정책**: 1라운드 BLOCKING → fix → re-review. **2회 연속 BLOCKING** 도달 시 테크노킹 단독 판단(레인은 round 3로 자동 루프 금지) — ⓐ **trivial-fix**면 round 3 허용(round 3도 BLOCKING이면 escalate), ⓑ **`pattern_stuck`**(같은 BLOCKING 반복)이면 auto-rescue 유지(≤1/ticket/sig, rescue의 rescue 금지), ⓒ **기본(설계·접근 문제)**이면 **design부터 재진행**(phase 2 재진입) — large 티켓은 이때 **Design Stop만** 재발생(PRD 승인은 유지). 라운드·verdict는 RR 기록, 재진행/루프 결정은 킹 단독.
+- **BLOCKING 라운드 정책**: 1라운드 BLOCKING → fix → re-review. **2회 연속 BLOCKING** 도달 시 테크노킹 단독 판단(레인은 round 3로 자동 루프 금지) — ⓐ **trivial-fix**면 round 3 허용(round 3도 BLOCKING이면 escalate), ⓑ **`pattern_stuck`**(같은 BLOCKING 반복)이면 auto-rescue 유지(≤1/ticket/sig, rescue의 rescue 금지), ⓒ **기본(설계·접근 문제)**이면 **design부터 재진행**(phase 2 재진입) — 바뀐 Design 으로 spec Stop 재발생(요구사항이 그대로면 PRD 는 유지). 라운드·verdict는 RR 기록, 재진행/루프 결정은 킹 단독.
 
 ---
 
@@ -305,7 +305,7 @@ personal-claude-code-v2/            (이 repo)
 ### 남은 미해결
 - **in-lane 리뷰어 타임아웃 가드**: 데몬(30분 워치독)은 삭제하되, **레인 내부 타임아웃 가드는 유지** — 행(hang)된 리뷰어 서브에이전트가 워크트리를 영구 점유하지 않도록 에스컬레이션 반환. (기본값 30분, 실측 조정)
 - **files_in_scope[] 정확도 의존**(잔여 리스크): 보수적 정책으로도 *늦은 쓰기 충돌* 가능 → 페이즈 5 수렴 배리어 + 페이즈 경계 킹 재평가로 완화.
-- **fat lane 컨텍스트 압박**: qa-pre+구현+리뷰를 한 인라인 서브에이전트에 몰면 큰 유닛은 압박 → 컨텍스트 예산 가드로 레인 분할 필요할 수 있음.
+- **fat lane 컨텍스트 압박**: 구현+테스트+리뷰를 한 인라인 서브에이전트에 몰면 큰 유닛은 압박 → 컨텍스트 예산 가드로 레인 분할 필요할 수 있음.
 - **서브에이전트 동시 캡**: 설계상 무제한이나 단일 Workflow 런타임 캡(~16) 존재 → 폭 넓으면 큐잉/여러 BG 워크플로우 분산. 킹은 어느 경우든 안 막힘.
 - **멀티 테크노킹 머지 게이트 경합 (P9)**: 동일 main 동시 squash 시 **T-counter flock 외 머지 게이트 전용 flock** 필요. 멀티킹 활성화 전 해결 전제.
 - **리뷰어 비용 UX**: 폭 넓은 fan-out은 Opus/max 리뷰어 호출이 유닛 수만큼 증가 → 토큰 비용·레이트리밋 `/status` 가시화.

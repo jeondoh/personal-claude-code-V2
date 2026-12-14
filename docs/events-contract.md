@@ -54,7 +54,7 @@
 |---|---|---|
 | `feature.started` | `{request, complexity}` | 새 피처 그룹 생성 |
 | `phase.entered` | `{phase}` — `classify\|spec\|decompose\|build\|converge\|merge` | 피처 진행 표시 |
-| `stop.requested` | `{phase, kind, summary}` — kind=`prd\|design\|merged-spec\|batch` | "승인 대기" 배지 |
+| `stop.requested` | `{phase, kind, summary}` — kind=`spec`(옛 기록: `prd\|design\|merged-spec\|batch`) | "승인 대기" 배지 |
 | `stop.resolved` | `{kind, decision}` | 배지 해제 |
 | `escalation.raised` | `{reason, detail}` — reason=`requirements_change\|architectural_change\|untestable_ac\|reviewer_unavailable\|rescue_failed\|review_3x_blocking\|other` | 경고 표시 |
 
@@ -72,7 +72,7 @@
 ### Tier 2 — per-skill stage (카드 타임라인, 레인 내부)
 | `event` | `data` |
 |---|---|
-| `stage.started` | `{skill, stage}` — stage 예: `qa-pre`·`impl`·`review`·`prd`·`design`·`qa-post`·`rescue` |
+| `stage.started` | `{skill, stage}` — stage 예: `impl`·`fix`·`review`·`prd`·`design`·`qa-post`·`rescue`(`qa-pre` = 옛 기록) |
 | `stage.completed` | `{skill, stage, summary?}` |
 | `stage.failed` | `{skill, stage, error_signature?}` |
 
@@ -93,7 +93,7 @@
 | design | `prd`, `design` |
 | BE | `backend` |
 | FE | `frontend` |
-| QA | `qa-pre`, `qa-post` |
+| QA | `qa-post` (`qa-pre` = 옛 기록) |
 | review | `review` |
 
 `rescue`는 원 소스 티켓의 squad에 귀속(별도 `rescue` 태그 부여).

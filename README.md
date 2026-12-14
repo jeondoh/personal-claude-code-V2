@@ -22,9 +22,9 @@
 
 ```
 /feat 요청 → 복잡도 판정 (small / medium / large)
-  ├─▶ [BG] spec       PRD → Design            (large: 승인 2회)
+  ├─▶ [BG] spec       PRD · Design · ADR · 유닛 표 한 패스  (승인 1회)
   ├─  분해·플래닝     files_in_scope 교집합 → 비충돌 유닛 병렬, 충돌 시 순차
-  ├─▶ [BG, 병렬] build 워크트리마다: fail-first 테스트 → 구현 → 독립 리뷰 → (막히면 rescue 1회)
+  ├─▶ [BG, 병렬] build 워크트리마다: 구현 + 테스트 → 독립 리뷰(재리뷰 = delta · high) → (막히면 rescue 1회)
   ├─▶ [BG] converge   통합 / E2E
   └─  merge           Tech Lead 단독 squash → 한국어 리포트
 ```
@@ -71,7 +71,7 @@
 | 카운터 `fcntl.flock` | 프로세스 사망 시 락 자동 해제 → Tech Lead pane 무제한, 티켓 ID 충돌 0 |
 | 리뷰어 = 독립 Opus/max 서브에이전트 | 외부 CLI 인증·폴링·타임아웃 데몬 전부 제거. 독립성 = 컨텍스트 격리 + 적대 프레이밍 + 더 높은 effort |
 | 리뷰 2모드 (general / adversarial) | adversarial = 벽시계 2~3배. large 또는 명명된 위험 축에서만 |
-| 승인 small 0 / medium 1 / large 3 | 되돌리기 비싼 지점(PRD·Design·배치)에만 Stop |
+| 승인 small 0 / medium · large 1 | spec(PRD·Design·ADR·유닛 표) 묶음 한 번만 Stop — 기다리는 시간 단축 |
 
 **v1 → v2**: 폴링·데몬 하네스 9개 스크립트(~57KB) 삭제 · 이벤트 전달 3~5홉 → 0홉 · 동시성 pane 2개 캡 → 무제한 · 11 스텝 → 6 페이즈.
 

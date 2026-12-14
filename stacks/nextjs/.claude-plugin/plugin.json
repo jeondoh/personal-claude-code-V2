@@ -1,7 +1,7 @@
 {
   "name": "stack-nextjs",
   "description": "Next.js (App Router, 16+) + TypeScript stack overlay: core conventions (proxy · async request APIs · typegen), data fetching (Cache Components · Server Actions), testing (Vitest · RTL · MSW · Playwright). Layers on coding/testing-principles.",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "author": {
     "name": "jeondoh",
     "email": "jundo1302@gmail.com"

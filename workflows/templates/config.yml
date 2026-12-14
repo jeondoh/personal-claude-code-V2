@@ -10,13 +10,14 @@ kings: 2            # 프로젝트당 Technoking pane 수 (setup-team)
 
 effort:
   technoking: xhigh  # 패널/메인 루프 — xhigh 통일(사용자 결정). 비차단은 구조적 보장(일=백그라운드), effort와 무관
-  subagent: xhigh    # 백그라운드 스킬(design/BE/FE/qa) — 패널 effort(xhigh) 상속
+  subagent: xhigh    # 백그라운드 스킬(spec/BE/FE/qa-post) — 패널 effort(xhigh) 상속
   reviewer: max      # 리뷰어 서브에이전트만 max — 구현자보다 깊게. Workflow agent({effort:'max'}) 로만 반영됨
 
 review:
   reviewer: opus-subagent  # 독립 리뷰어 서브에이전트(Claude Opus, effort max). Claude self-review 금지 (planning §8)
   reviewer_model: opus
-  reviewer_effort: max     # per-agent max 는 Workflow agent() 에서만 반영 (Agent 툴엔 effort 파라미터 없음)
+  reviewer_effort: max     # 1라운드. per-agent effort 는 Workflow agent() 에서만 반영 (Agent 툴엔 effort 파라미터 없음)
+  rereview_effort: high    # 2라운드부터(delta-only · 킹 승인 round 3) 리뷰어·judge
   max_blocking_rounds: 3
   in_lane_timeout_min: 30  # 행(hang) 가드 — 초과 시 에스컬레이션 반환
 

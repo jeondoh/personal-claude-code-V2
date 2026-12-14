@@ -16,7 +16,7 @@ Cost reality: both modes use the same opus/max subagent, so general is not a che
 Either way: every PR gets exactly one review per round, and the king-only `--squash` merge gate is unchanged.
 
 ## Invoke (per PR, per round)
-Same **Workflow `agent()` primitive** as adversarial — `{ model: 'opus', effort: 'max', schema }`, run from the PR's worktree (`<base>` = PR base, e.g. `develop`). Per-agent max effort is honored **only** through `agent()`; the plain Agent tool has no `effort` param (see `adversarial-review-bridge` for why the review step is always wrapped in a Workflow lane). The only difference from adversarial is the prompt: a **focused, single-pass** review that finds concrete defects but does not re-litigate the design. Prompt skeleton:
+Same **Workflow `agent()` primitive** as adversarial — `{ model: 'opus', effort: 'max', schema }` on round 1 (round 2+ delta-only: `effort: review.rereview_effort`, default `high`), run from the PR's worktree (`<base>` = PR base, e.g. `develop`). Per-agent max effort is honored **only** through `agent()`; the plain Agent tool has no `effort` param (see `adversarial-review-bridge` for why the review step is always wrapped in a Workflow lane). The only difference from adversarial is the prompt: a **focused, single-pass** review that finds concrete defects but does not re-litigate the design. Prompt skeleton:
 ```
 You are an independent code reviewer (Opus, max effort). You did NOT write this
 code. Review the PR diff (git diff <base>...HEAD, run from the worktree) for

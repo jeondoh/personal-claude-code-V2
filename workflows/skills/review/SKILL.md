@@ -14,9 +14,9 @@ The reviewer is an **independent reviewer subagent** — a separate Claude insta
 2. a locking / transaction / concurrency change (pessimistic-lock order, lock-then-reread, outer-transaction boundary);
 3. the trailing PR of two parallel lanes that touched the same file (semantic-conflict risk after rebase);
 4. round 2+ when a general round-1 produced a design-level BLOCKING.
-Downgrading a `large` ticket to general is not allowed. Every re-review round after a fix is **delta-only focused** (verify the gate items closed + no new regression) regardless of mode — never a full second pass.
+Downgrading a `large` ticket to general is not allowed. Every re-review round after a fix is **delta-only focused** (verify the gate items closed + no new regression) regardless of mode — never a full second pass — and runs reviewer + judge at `review.rereview_effort` (default `high`; round 1 stays at `reviewer_effort`).
 
 Classify findings BLOCKING/SHOULD/NIT/OUT-OF-SCOPE → verdict APPROVE/COMMENT/BLOCKING. Uphold/downgrade/escalate the reviewer's calls.
-On the **2nd consecutive BLOCKING round**, stop and hand the call to Technoking — do NOT auto-loop to round 3. King picks: trivial-fix → round 3 (still BLOCKING → escalate) · `pattern_stuck` (same BLOCKING) → rescue · default → restart from design (large → Design Stop only). See `orchestration-guide`. Write `RR-T-NNNN-R` with frontmatter `mode: general|adversarial` (+ the escalation reason when a small/medium ticket was reviewed adversarially) and the round.
+On the **2nd consecutive BLOCKING round**, stop and hand the call to Technoking — do NOT auto-loop to round 3. King picks: trivial-fix → round 3 (still BLOCKING → escalate) · `pattern_stuck` (same BLOCKING) → rescue · default → restart from design (spec Stop repeats). See `orchestration-guide`. Write `RR-T-NNNN-R` with frontmatter `mode: general|adversarial` (+ the escalation reason when a small/medium ticket was reviewed adversarially) and the round.
 
 Emit `review.round` (actor `skill:review`). **Never edit code.**

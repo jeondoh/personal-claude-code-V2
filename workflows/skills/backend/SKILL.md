@@ -7,7 +7,7 @@ description: Backend engineer skill (Persistence Paladin) — implement a server
 
 Implement the ticket in `.worktrees/T-NNNN` on `feat/T-NNNN-<slug>`. Owns domain model, persistence, server APIs, server-side security.
 
-Make the fail-first AC tests pass; add unit tests. Respect the interface contracts exactly. No secrets in code; validate at boundaries.
+Write the AC tests (no separate qa-pre) and make them pass; prove each fails when the change is broken. Respect the interface contracts exactly. No secrets in code; validate at boundaries.
 
 **⛔ Read the sibling path's conventions before writing (mandatory).** Before implementing, read the nearest sibling/adjacent code path end-to-end and mirror its documented conventions — lock ordering, re-read discipline, transaction shape, save/merge flow. A KDoc/comment in the codebase that explicitly forbids a pattern is a binding contract: violating it is review BLOCKING even if no test pins it yet.
 
